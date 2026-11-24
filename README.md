@@ -1,44 +1,58 @@
 # P2P chat (backend, phases 0-4)
 
 Java / Swing peer-to-peer chat over TCP. This snapshot contains the complete **backend** (model,
-storage, protocol, network) and a console test harness. The Swing GUI (phases 5-7) is still to do.
+storage, protocol, network) and a console client. The Swing GUI (phases 5-7) is still to do.
 
-## Setup
+## Setup (Linux / WSL)
 
-1. JDK 17 or newer (tested with 21).
-2. Download the two libraries into `lib/`:
-   - Linux: `./build.sh libs`
+1. JDK 17 or newer (tested with 21), `curl`.
+2. `./build.sh libs` downloads Gson and JUnit into `lib/`.
 
 ## Commands
 
-| What | macOS / Linux / Git Bash |
+| What | Command |
 |---|---|
 | compile | `./build.sh` |
 | run all tests | `./build.sh test` |
-| console chat | `./build.sh console alice` |
+| console client | `./build.sh console alice` |
 
-## Try it: two terminals
+## Console client
+
+A full text client: every backend feature can be used from the terminal. Try it in two terminals:
 
 ```
-terminal 1:  console alice      then   /host 5001
-terminal 2:  console bob        then   /connect 127.0.0.1 5001
+terminal 1:  ./build.sh console alice      then   /host 5001
+terminal 2:  ./build.sh console bob        then   /connect 127.0.0.1 5001
 ```
-Type text to chat. `/disconnect` = graceful goodbye, the other side shows "the other side left".
-Close one terminal abruptly (Ctrl+C) = the other side shows "connection lost". `/help` lists the rest.
+Text that does not start with `/` is sent as a chat message.
+
+| Command | |
+|---|---|
+| `/host <port>` | wait for a peer |
+| `/connect <host> <port>` | connect to a peer |
+| `/call <contact>` | connect to a saved contact |
+| `/disconnect` | graceful goodbye (the other side shows "left"); cancels a running wait |
+| `/state` | current connection state |
+| `/contacts`, `/add <name> <host> <port>`, `/del <name>` | contact list, saved automatically to `contacts_<user>.json` in the working directory |
+| `/history`, `/clear` | messages of this session with time stamps |
+| `/help`, `/quit` | |
+
+Closing a terminal abruptly (Ctrl+C) = the other side shows "connection lost".
+Log lines (`[TAG] ...`) go to stderr: hide them with `2>/dev/null`, save them with `2>log.txt`.
 
 ## Layout
 
 ```
 src/p2pchat/
-  Config.java, Log.java          constants and a tiny logger
+  Config.java, Log.java          constants (Roomy's conf.py) and a tiny logger
   model/       Message, Contact, ContactList, ChatHistory, Username
   storage/     ContactStorage (Gson), StorageException
   protocol/    ProtocolMessage, MessageType, Protocol (encode/parse), ProtocolException
   network/     ConnectionManager (+ ConnectionListener, ConnectionState, DisconnectReason,
                ConnectionException, LineReader)
-  console/     ConsoleMain  - throwaway test harness, no GUI
-test/p2pchat/  JUnit 5 tests mirroring src (140 tests, real sockets on localhost)
-docs/          dev-notes-hu.md - draft of the developer spec (Hungarian)
+  console/     ConsoleMain  - full console client (all features, no GUI)
+test/p2pchat/  JUnit 5 tests mirroring src (157 tests, real sockets on localhost)
+docs/          dev-notes-hu.md - draft of the developer spec for phases 1-4 (Hungarian)
 ```
 
 ## Wire protocol

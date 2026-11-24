@@ -11,7 +11,7 @@
 | `p2pchat.storage` | `ContactStorage`: a kontaktlista mentése/betöltése Gson-nal |
 | `p2pchat.protocol` | `ProtocolMessage`, `MessageType`, `Protocol`: üzenetek JSON-sorrá alakítása és értelmezése |
 | `p2pchat.network` | `ConnectionManager`: kapcsolat felépítése, üzenetváltás, bontás; a GUI felé `ConnectionListener` |
-| `p2pchat.console` | `ConsoleMain`: ideiglenes konzolos tesztprogram a hálózati réteghez |
+| `p2pchat.console` | `ConsoleMain`: konzolos kliens, GUI nélkül kipróbálható vele az összes funkció (hálózat, kontaktok, előzmények) |
 
 ## 2. Adatmodell
 
@@ -65,4 +65,4 @@ Soronként egy JSON objektum (UTF-8, `\n` lezárással), `type` mezővel:
 
 ## 6. Tesztelés
 
-140 JUnit 5 teszt: modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
+157 JUnit 5 teszt: modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, a `ConsoleMain` nem hálózati parancsai, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
