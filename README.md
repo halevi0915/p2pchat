@@ -7,18 +7,15 @@ storage, protocol, network) and a console test harness. The Swing GUI (phases 5-
 
 1. JDK 17 or newer (tested with 21).
 2. Download the two libraries into `lib/`:
-   - Windows PowerShell: `.\build.ps1 libs`
-   - macOS / Linux / Git Bash: `./build.sh libs`
+   - Linux: `./build.sh libs`
 
 ## Commands
 
-| What | Windows PowerShell | macOS / Linux / Git Bash |
-|---|---|---|
-| compile | `.\build.ps1` | `./build.sh` |
-| run all tests | `.\build.ps1 test` | `./build.sh test` |
-| console chat | `.\build.ps1 console alice` | `./build.sh console alice` |
-
-(If PowerShell blocks the script: `powershell -ExecutionPolicy Bypass -File .\build.ps1 test`.)
+| What | macOS / Linux / Git Bash |
+|---|---|
+| compile | `./build.sh` |
+| run all tests | `./build.sh test` |
+| console chat | `./build.sh console alice` |
 
 ## Try it: two terminals
 
@@ -33,7 +30,7 @@ Close one terminal abruptly (Ctrl+C) = the other side shows "connection lost". `
 
 ```
 src/p2pchat/
-  Config.java, Log.java          constants (Roomy's conf.py) and a tiny logger
+  Config.java, Log.java          constants and a tiny logger
   model/       Message, Contact, ContactList, ChatHistory, Username
   storage/     ContactStorage (Gson), StorageException
   protocol/    ProtocolMessage, MessageType, Protocol (encode/parse), ProtocolException
@@ -41,7 +38,7 @@ src/p2pchat/
                ConnectionException, LineReader)
   console/     ConsoleMain  - throwaway test harness, no GUI
 test/p2pchat/  JUnit 5 tests mirroring src (140 tests, real sockets on localhost)
-docs/          dev-notes-hu.md - draft of the developer spec for phases 1-4 (Hungarian)
+docs/          dev-notes-hu.md - draft of the developer spec (Hungarian)
 ```
 
 ## Wire protocol

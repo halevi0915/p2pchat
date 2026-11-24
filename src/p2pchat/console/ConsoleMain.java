@@ -1,5 +1,9 @@
 package p2pchat.console;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import p2pchat.Config;
 import p2pchat.Log;
 import p2pchat.model.Message;
@@ -10,18 +14,9 @@ import p2pchat.network.ConnectionManager;
 import p2pchat.network.ConnectionState;
 import p2pchat.network.DisconnectReason;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-
 /**
- * Throwaway test harness for the network layer (phase 4) - no GUI.
+ * Throwaway test harness for the network layer - no GUI.
  * Start it in two terminals, host in one, connect from the other:
- * <pre>
- *   terminal 1:  /host 5001
- *   terminal 2:  /connect 127.0.0.1 5001
- * </pre>
  * Any line that does not start with '/' is sent as a chat message.
  * Chat output goes to stdout, log lines (see {@link Log}) go to stderr.
  */
@@ -49,9 +44,7 @@ public final class ConsoleMain {
         String line;
         while ((line = in.readLine()) != null) {
             line = line.trim();
-            if (line.isEmpty()) {
-                continue;
-            }
+            if (line.isEmpty()) { continue; }
             if (!line.startsWith("/")) {
                 try {
                     Message sent = manager.sendChat(line);
@@ -61,9 +54,7 @@ public final class ConsoleMain {
                 }
                 continue;
             }
-            if (!handleCommand(manager, line)) {
-                break;
-            }
+            if (!handleCommand(manager, line)) { break; }
         }
         manager.disconnect();   // also reached on end of input (Ctrl+D / Ctrl+Z)
     }
@@ -74,33 +65,21 @@ public final class ConsoleMain {
         try {
             switch (part[0]) {
                 case "/host" -> {
-                    if (part.length != 2) {
-                        System.out.println("usage: /host <port>");
-                    } else {
-                        manager.startHosting(Integer.parseInt(part[1]));
-                    }
+                    if (part.length != 2) { System.out.println("usage: /host <port>"); }
+                    else { manager.startHosting(Integer.parseInt(part[1])); }
                 }
                 case "/connect" -> {
-                    if (part.length != 3) {
-                        System.out.println("usage: /connect <host> <port>");
-                    } else {
-                        manager.connect(part[1], Integer.parseInt(part[2]), Config.CONNECT_TIMEOUT_MS);
-                    }
+                    if (part.length != 3) { System.out.println("usage: /connect <host> <port>"); }
+                    else { manager.connect(part[1], Integer.parseInt(part[2]), Config.CONNECT_TIMEOUT_MS); }
                 }
                 case "/disconnect" -> manager.disconnect();
                 case "/state" -> System.out.println("state: " + manager.getState());
-                case "/help" -> System.out.println(
-                        "/host <port>  /connect <host> <port>  /disconnect  /state  /quit   (other text = chat message)");
-                case "/quit" -> {
-                    return false;
-                }
+                case "/help" -> System.out.println( "/host <port>  /connect <host> <port>  /disconnect  /state  /quit   (other text = chat message)");
+                case "/quit" -> { return false; }
                 default -> System.out.println("unknown command, try /help");
             }
-        } catch (NumberFormatException e) {
-            System.out.println("! the port must be a number");
-        } catch (ConnectionException e) {
-            System.out.println("! " + e.getMessage());
-        }
+        } catch (NumberFormatException e) { System.out.println("! the port must be a number");
+        } catch (ConnectionException e) { System.out.println("! " + e.getMessage()); }
         return true;
     }
 
