@@ -39,7 +39,7 @@ public final class ConsoleMain {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private static final String HELP = String.join("\n",
-            "Connection:  /host <port>   /connect <host> <port>   /call <contact>   /disconnect   /state",
+            "Connection:  /host [port]  /connect <host> <port>   /call <contact>   /disconnect   /state",
             "Contacts:    /contacts   /add <name> <host> <port>   /del <name>",
             "Chat:        /history   /clear          (any other text is sent as a message)",
             "Other:       /help   /quit");
@@ -50,9 +50,9 @@ public final class ConsoleMain {
     private final ContactStorage storage = new ContactStorage();
     private final Path contactsFile;
 
-    /** Listener threads add messages, the main thread reads them: always access it inside synchronized (history). */
+    /** Thread-safe: callbacks run from background threads but ChatHistory handles synchronization. */
     private final ChatHistory history = new ChatHistory();
-    /** Only used by the main thread. */
+    /** Only used by the main (command) thread. */
     private final ContactList contacts;
 
     /**
@@ -106,9 +106,21 @@ public final class ConsoleMain {
         try {
             switch (part[0]) {
                 case "/host" -> {
-                    if (hasArgs(part, 1, "/host <port>")) {
-                        manager.startHosting(Integer.parseInt(part[1]));
+                    int port;
+                    if (part.length == 1) {
+                        port = 0;  // auto-assign
+                    } else if (hasArgs(part, 1, "/host <port>")) {
+                        try {
+                            port = Integer.parseInt(part[1]);
+                        } catch (NumberFormatException e) {
+                            out.println("the port must be a number");
+                            break;
+                        }
+                    } else {
+                        out.println("usage: /host [port]");
+                        break;
                     }
+                    manager.startHosting(port);
                 }
                 case "/connect" -> {
                     if (hasArgs(part, 2, "/connect <host> <port>")) {
@@ -248,16 +260,11 @@ public final class ConsoleMain {
     // ------------------------------------------------------------------ history
 
     private void record(Message message) {
-        synchronized (history) {
-            history.add(message);
-        }
+        history.add(message);
     }
 
     private void showHistory() {
-        List<Message> all;
-        synchronized (history) {
-            all = history.getAll();
-        }
+        List<Message> all = history.getAll();
         if (all.isEmpty()) {
             out.println("(no messages yet)");
             return;

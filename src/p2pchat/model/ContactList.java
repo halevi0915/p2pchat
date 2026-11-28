@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /**
  * The contact list. Names are unique, compared case-insensitively ("Alice" == "alice").
- * Insertion order is kept. Not thread-safe: use it from one thread (the GUI thread).
+ * Insertion order is kept. Thread-safe: all operations are synchronized.
  */
 public final class ContactList {
     private final List<Contact> contacts = new ArrayList<>();
@@ -14,32 +14,48 @@ public final class ContactList {
     /** Adds the contact; returns false (and changes nothing) if the name already exists. */
     public boolean add(Contact contact) {
         Objects.requireNonNull(contact, "contact");
-        if (findByName(contact.getName()) != null) { return false; }
-        contacts.add(contact);
-        return true;
+        synchronized (contacts) {
+            if (findByName(contact.getName()) != null) { return false; }
+            contacts.add(contact);
+            return true;
+        }
     }
 
     /** Removes the contact with this name; returns false if there is none. */
     public boolean remove(String name) {
-        Contact found = findByName(name);
-        if (found == null) { return false; }
-        contacts.remove(found);
-        return true;
+        synchronized (contacts) {
+            Contact found = findByName(name);
+            if (found == null) { return false; }
+            contacts.remove(found);
+            return true;
+        }
     }
 
     public Contact findByName(String name) {
         if (name == null) { return null; }
-        for (Contact c : contacts) {
-            if (c.getName().equalsIgnoreCase(name.trim())) { return c; }
+        synchronized (contacts) {
+            for (Contact c : contacts) {
+                if (c.getName().equalsIgnoreCase(name.trim())) { return c; }
+            }
         }
         return null;
     }
 
     /** Unmodifiable snapshot of the current contacts. */
     public List<Contact> getAll() {
-        return List.copyOf(contacts);
+        synchronized (contacts) {
+            return List.copyOf(contacts);
+        }
     }
 
-    public int size() { return contacts.size(); }
-    public boolean isEmpty() { return contacts.isEmpty(); }
+    public int size() {
+        synchronized (contacts) {
+            return contacts.size();
+        }
+    }
+    public boolean isEmpty() {
+        synchronized (contacts) {
+            return contacts.isEmpty();
+        }
+    }
 }

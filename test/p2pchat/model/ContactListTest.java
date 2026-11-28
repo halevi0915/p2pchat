@@ -3,6 +3,10 @@ package p2pchat.model;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -88,5 +92,83 @@ class ContactListTest {
         List<Contact> snapshot = list.getAll();
         list.add(contact("bob"));
         assertEquals(1, snapshot.size());
+    }
+
+    @Test
+    void concurrentAddOperations() throws InterruptedException {
+        ContactList list = new ContactList();
+        int numThreads = 50;
+        int contactsPerThread = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(numThreads);
+
+        for (int i = 0; i < numThreads; i++) {
+            final int threadId = i;
+            executor.submit(() -> {
+                try {
+                    startLatch.await();
+                    for (int j = 0; j < contactsPerThread; j++) {
+                        list.add(contact("user" + threadId + "_" + j));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+        }
+        startLatch.countDown();
+        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
+        assertEquals(numThreads * contactsPerThread, list.size());
+        executor.shutdown();
+    }
+
+    @Test
+    void concurrentAddAndFindOperations() throws InterruptedException {
+        ContactList list = new ContactList();
+        int numThreads = 10;
+        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(numThreads);
+
+        // Writers
+        for (int i = 0; i < numThreads / 2; i++) {
+            final int writerId = i;
+            executor.submit(() -> {
+                try {
+                    startLatch.await();
+                    for (int j = 0; j < 50; j++) {
+                        list.add(contact("writer" + writerId + "_" + j));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+        }
+
+        // Readers
+        for (int i = 0; i < numThreads / 2; i++) {
+            final int readerId = i;
+            executor.submit(() -> {
+                try {
+                    startLatch.await();
+                    for (int j = 0; j < 100; j++) {
+                        list.findByName("writer" + readerId);
+                        list.getAll();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+        }
+
+        startLatch.countDown();
+        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
+        executor.shutdown();
     }
 }

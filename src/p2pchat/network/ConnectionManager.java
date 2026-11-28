@@ -16,6 +16,8 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.function.Consumer;
+
+import javax.swing.SwingUtilities;
 import p2pchat.Config;
 import p2pchat.Log;
 import p2pchat.model.Message;
@@ -534,5 +536,75 @@ public class ConnectionManager {
         if (e instanceof ConnectException) return "connection refused or unreachable";
         if (e instanceof EOFException) return "peer closed the connection";
         return String.valueOf(e.getMessage());
+    }
+
+    // ------------------------------------------------------------------ Swing helpers
+
+    /**
+     * A {@link ConnectionListener} that automatically wraps callbacks in
+     * {@link SwingUtilities#invokeLater} for safe use on the Event Dispatch Thread.
+     */
+    public static class SwingListener implements ConnectionListener {
+        private final Consumer<ConnectionState> onStateChanged;
+        private final Consumer<String> onPeerConnected;
+        private final Consumer<Message> onMessageReceived;
+        private final Consumer<DisconnectReason> onDisconnected;
+        private final Consumer<String> onError;
+
+        public SwingListener(
+                Consumer<ConnectionState> onStateChanged,
+                Consumer<String> onPeerConnected,
+                Consumer<Message> onMessageReceived,
+                Consumer<DisconnectReason> onDisconnected,
+                Consumer<String> onError) {
+            this.onStateChanged = onStateChanged;
+            this.onPeerConnected = onPeerConnected;
+            this.onMessageReceived = onMessageReceived;
+            this.onDisconnected = onDisconnected;
+            this.onError = onError;
+        }
+
+        @Override
+        public void onStateChanged(ConnectionState state) {
+            SwingUtilities.invokeLater(() -> onStateChanged.accept(state));
+        }
+
+        @Override
+        public void onPeerConnected(String peerName) {
+            SwingUtilities.invokeLater(() -> onPeerConnected.accept(peerName));
+        }
+
+        @Override
+        public void onMessageReceived(Message message) {
+            SwingUtilities.invokeLater(() -> onMessageReceived.accept(message));
+        }
+
+        @Override
+        public void onDisconnected(DisconnectReason reason) {
+            SwingUtilities.invokeLater(() -> onDisconnected.accept(reason));
+        }
+
+        @Override
+        public void onError(String message) {
+            SwingUtilities.invokeLater(() -> onError.accept(message));
+        }
+    }
+
+    /**
+     * Convenience factory to create a SwingListener with lambda callbacks.
+     * The GUI thread is assumed to be the Event Dispatch Thread.
+     */
+    public static ConnectionListener swingListener(
+            Consumer<ConnectionState> onStateChanged,
+            Consumer<String> onPeerConnected,
+            Consumer<Message> onMessageReceived,
+            Consumer<DisconnectReason> onDisconnected,
+            Consumer<String> onError) {
+        return new SwingListener(
+                s -> { onStateChanged.accept(s); },
+                name -> { onPeerConnected.accept(name); },
+                msg -> { onMessageReceived.accept(msg); },
+                reason -> { onDisconnected.accept(reason); },
+                err -> { onError.accept(err); });
     }
 }

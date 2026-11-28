@@ -121,8 +121,8 @@ class ConsoleMainTest {
 
     @Test
     void wrongArgumentCountsPrintTheUsage() throws Exception {
-        String out = session("alice", "/host", "/connect 127.0.0.1", "/add a b", "/del", "/call");
-        assertTrue(out.contains("usage: /host <port>"), out);
+        String out = session("alice", "/host abc", "/connect 127.0.0.1", "/add a b", "/del", "/call");
+        assertTrue(out.contains("the port must be a number"), out);
         assertTrue(out.contains("usage: /connect <host> <port>"), out);
         assertTrue(out.contains("usage: /add <name> <host> <port>"), out);
         assertTrue(out.contains("usage: /del <name>"), out);
@@ -142,6 +142,13 @@ class ConsoleMainTest {
         for (String cmd : new String[]{"/host", "/connect", "/call", "/contacts", "/add", "/del", "/history", "/clear", "/quit"}) {
             assertTrue(out.contains(cmd), cmd + " missing from help");
         }
+    }
+
+    @Test
+    void hostWithoutPortAutoAssigns() throws Exception {
+        String out = session("alice", "/host");
+        assertTrue(out.contains("Hello alice!"), out);
+        // Port 0 should auto-assign and the session should start
     }
 
     @Test

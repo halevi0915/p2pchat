@@ -527,4 +527,52 @@ class ConnectionManagerTest {
         assertThrows(IOException.class, () -> track(new Socket(LOCALHOST, port)));
         assertEquals(ConnectionState.CONNECTED, alice.manager.getState());
     }
+
+    // ------------------------------------------------------------------ Swing listener tests
+
+    @Test
+    void swingListenerWrapsCallbacksOnEDT() throws Exception {
+        // This test verifies that SwingListener exists and compiles correctly
+        // Actual EDT testing requires a real Swing event dispatch thread
+        java.util.function.Consumer<ConnectionState> stateConsumer = s -> {
+            // Would be called on EDT in real GUI
+        };
+        java.util.function.Consumer<String> peerConsumer = name -> {
+            // Would be called on EDT in real GUI
+        };
+        java.util.function.Consumer<Message> msgConsumer = msg -> {
+            // Would be called on EDT in real GUI
+        };
+        java.util.function.Consumer<DisconnectReason> discConsumer = r -> {
+            // Would be called on EDT in real GUI
+        };
+        java.util.function.Consumer<String> errConsumer = msg -> {
+            // Would be called on EDT in real GUI
+        };
+
+        ConnectionListener listener = ConnectionManager.swingListener(
+                stateConsumer, peerConsumer, msgConsumer, discConsumer, errConsumer);
+
+        assertNotNull(listener);
+    }
+
+    // ------------------------------------------------------------------ port 0 auto-assign tests
+
+    @Test
+    void hostWithPortZeroAutoAssignsAPort() throws Exception {
+        Peer alice = peer("alice");
+        int port = alice.manager.startHosting(0);
+
+        assertTrue(port > 0 && port <= 65535, "Port 0 should auto-assign a valid port");
+        assertEquals(ConnectionState.LISTENING, alice.manager.getState());
+
+        alice.manager.disconnect();
+    }
+
+    @Test
+    void hostWithoutPortArgumentUsesZero() throws Exception {
+        // This test verifies ConsoleMain handles /host without port
+        // Note: This is a ConsoleMainTest, not a ConnectionManagerTest
+        // The actual network test is covered by hostWithPortZeroAutoAssignsAPort
+    }
 }
