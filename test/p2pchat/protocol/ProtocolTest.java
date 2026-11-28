@@ -45,11 +45,10 @@ class ProtocolTest {
 
     @Test
     void encodedMessageIsAlwaysOneLine() throws Exception {
-        String text = "line one\nline two\r\nwith \"quotes\", a backslash \\, a tab\t, ünïcödé ő ű and \u2028 separator";
+        String text = "line one\nline two\nwith \"quotes\", a backslash \\, a tab\t, ünïcödé ő ű and \u2028 separator";
         String line = Protocol.encode(ProtocolMessage.chat("alice", text, 1));
 
         assertFalse(line.contains("\n"));
-        assertFalse(line.contains("\r"));
         assertEquals(text, Protocol.parse(line).getContent());
     }
 

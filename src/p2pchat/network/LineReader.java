@@ -6,10 +6,9 @@ import java.io.Reader;
 /**
  * Reads '\n' terminated lines with a length limit.
  *
- * <p>{@code BufferedReader.readLine()} has no limit, so a misbehaving peer could make us
+ * BufferedReader.readLine() has no limit, so a misbehaving peer could make us
  * allocate unbounded memory by never sending a newline. This class keeps at most
- * {@code maxLength} characters and skips the rest of an oversized line (this is the Java
- * replacement for Roomy's {@code recv(MAX_MSG_SIZE)} + buffer split).
+ * maxLength characters and skips the rest of an oversized line.
  * The reader should be buffered, it is read one character at a time.
  */
 final class LineReader {
@@ -35,10 +34,6 @@ final class LineReader {
             if (c == '\n') {
                 if (tooLong) {
                     throw new LineTooLongException(maxLength);
-                }
-                int len = line.length();
-                if (len > 0 && line.charAt(len - 1) == '\r') {   // tolerate CRLF (telnet, Windows tools)
-                    line.setLength(len - 1);
                 }
                 return line.toString();
             }

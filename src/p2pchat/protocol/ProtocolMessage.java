@@ -4,13 +4,7 @@ import java.util.Objects;
 
 /**
  * One message on the wire. A single flat class keeps Gson usage trivial; which fields are
- * required depends on the type (see {@link Protocol#parse}):
- * <pre>
- * {"type":"hello","username":"alice","timestamp":1732180000000}
- * {"type":"chat","username":"alice","content":"hi!","timestamp":1732180005000}
- * {"type":"bye","timestamp":1732180100000}
- * </pre>
- * Field names follow Roomy's packets ({@code type}, {@code username}, {@code content}).
+ * required depends on the type (see Protocol.parse):
  * Fields are not final because Gson fills them by reflection.
  */
 public final class ProtocolMessage {
@@ -50,8 +44,7 @@ public final class ProtocolMessage {
         if (this == o) return true;
         if (!(o instanceof ProtocolMessage)) return false;
         ProtocolMessage m = (ProtocolMessage) o;
-        return timestamp == m.timestamp && type == m.type
-                && Objects.equals(username, m.username) && Objects.equals(content, m.content);
+        return timestamp == m.timestamp && type == m.type && Objects.equals(username, m.username) && Objects.equals(content, m.content);
     }
 
     @Override

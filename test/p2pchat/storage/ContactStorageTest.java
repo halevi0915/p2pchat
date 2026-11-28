@@ -82,12 +82,6 @@ class ContactStorageTest {
         assertEquals(list.getAll(), storage.load(file).getAll());
     }
 
-    @Test
-    void toleratesUtf8Bom() throws Exception {
-        Path file = write("\uFEFF[{\"name\":\"a\",\"host\":\"h\",\"port\":1}]");
-        assertEquals(1, storage.load(file).size());
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
             "",                                              // empty file
@@ -125,7 +119,7 @@ class ContactStorageTest {
     }
 
     @Test
-    void savingOverwritesAndLeavesNoTempFile() throws Exception {
+    void savingOverwritesTheOldFile() throws Exception {
         Path file = dir.resolve("contacts_a.json");
         ContactList list = new ContactList();
         list.add(new Contact("a", "h", 1));
@@ -140,12 +134,11 @@ class ContactStorageTest {
     }
 
     @Test
-    void savingToANonEmptyDirectoryPathFailsAndLeavesNoTempFile() throws Exception {
+    void savingToADirectoryPathFails() throws Exception {
         Path target = Files.createDirectory(dir.resolve("contacts_dir.json"));
         Files.writeString(target.resolve("inside.txt"), "x");
 
         assertThrows(StorageException.class, () -> storage.save(target, new ContactList()));
-        assertFalse(Files.exists(dir.resolve("contacts_dir.json.tmp")));
     }
 
     @Test

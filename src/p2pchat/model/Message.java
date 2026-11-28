@@ -2,7 +2,7 @@ package p2pchat.model;
 
 import java.util.Objects;
 
-/** One chat message (immutable). The timestamp is the sending time in epoch milliseconds. */
+// One chat message (immutable). The timestamp is the sending time in epoch milliseconds.
 public final class Message {
     private final String sender;
     private final String text;
@@ -14,7 +14,6 @@ public final class Message {
         this.timestamp = timestamp;
     }
 
-    /** Creates a message stamped with the current time. */
     public Message(String sender, String text) {
         this(sender, text, System.currentTimeMillis());
     }
@@ -32,12 +31,8 @@ public final class Message {
     }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(sender, text, timestamp);
-    }
+    public int hashCode() { return Objects.hash(sender, text, timestamp); }
 
     @Override
-    public String toString() {
-        return sender + ": " + text;
-    }
+    public String toString() { return sender + ": " + text; }
 }

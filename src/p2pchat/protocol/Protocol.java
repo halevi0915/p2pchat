@@ -7,11 +7,11 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 /**
- * Converts between {@link ProtocolMessage} and one line of JSON text.
+ * Converts between ProtocolMessage and one line of JSON text.
  * The connection layer appends the '\n' and splits the stream into lines.
  */
 public final class Protocol {
-    // Compact output (no pretty printing): a message must never contain a raw newline.
+    // Compact output: a message must never contain a raw newline.
     // Newlines inside chat text are escaped as \n by Gson.
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 

@@ -1,14 +1,5 @@
 package p2pchat.network;
 
-import p2pchat.Config;
-import p2pchat.Log;
-import p2pchat.model.Message;
-import p2pchat.model.Username;
-import p2pchat.protocol.MessageType;
-import p2pchat.protocol.Protocol;
-import p2pchat.protocol.ProtocolException;
-import p2pchat.protocol.ProtocolMessage;
-
 import java.io.BufferedWriter;
 import java.io.Closeable;
 import java.io.EOFException;
@@ -25,28 +16,30 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.function.Consumer;
+import p2pchat.Config;
+import p2pchat.Log;
+import p2pchat.model.Message;
+import p2pchat.model.Username;
+import p2pchat.protocol.MessageType;
+import p2pchat.protocol.Protocol;
+import p2pchat.protocol.ProtocolException;
+import p2pchat.protocol.ProtocolMessage;
 
 /**
  * Owns the single peer-to-peer connection: host mode (wait for the peer) or client mode
  * (connect to the peer), the HELLO handshake, chat messages and the goodbye.
- * It knows nothing about Swing; everything it does is reported through a {@link ConnectionListener}.
+ * It knows nothing about Swing; everything it does is reported through a ConnectionListener.
  *
- * <h2>Threads</h2>
- * <ul>
- *   <li>the caller's thread (GUI): {@link #startHosting}, {@link #connect}, {@link #sendChat}, {@link #disconnect};</li>
- *   <li>host mode: an <i>accept</i> thread waits for the peer, then becomes the reader thread;</li>
- *   <li>client mode: a <i>connect</i> thread opens the socket, then becomes the reader thread.</li>
- * </ul>
+ * Threads:
+ *  the caller's thread (GUI): startHosting, connect, sendChat, disconnect
+ *  host mode: an accept thread waits for the peer, then becomes the reader thread
+ *  client mode: a connect thread opens the socket, then becomes the reader thread.
  *
- * <h2>The rules that keep it correct</h2>
- * <ol>
- *   <li>One lock ({@code lock}) guards the state and the current session.</li>
- *   <li>Every way a connection can end (user, BYE, read error, write error, failed handshake)
- *       goes through {@link #endSession}, which runs at most once per session - the same idea as
- *       the {@code if client.connected:} guard in Roomy's {@code disconnect_client}.</li>
- *   <li>Listener callbacks are made <em>outside</em> the lock.</li>
- *   <li>Writes are serialised with a separate per-session write lock.</li>
- * </ol>
+ * The rules that keep it correct:
+ *  One lock guards the state and the current session.
+ *  Every way a connection can end (user, BYE, read error, write error, failed handshake) goes through endSession, which runs at most once per session
+ *  Listener callbacks are made outside the lock.
+ *  Writes are serialised with a separate per-session write lock.
  */
 public class ConnectionManager {
     private final String username;
@@ -56,10 +49,10 @@ public class ConnectionManager {
     private final Object lock = new Object();
     private ConnectionState state = ConnectionState.DISCONNECTED;   // guarded by lock
     private ServerSocket serverSocket;                              // guarded by lock, only while LISTENING
-    private Session session;                                       // guarded by lock, while CONNECTING/CONNECTED
+    private Session session;                                        // guarded by lock, while CONNECTING/CONNECTED
     private volatile Thread acceptThread;                           // the thread blocked in accept() while LISTENING
 
-    /** State of one TCP connection. A new one is created for every host/connect attempt. */
+    // State of one TCP connection. A new one is created for every host/connect attempt.
     private static final class Session {
         final Socket socket;
         final Object writeLock = new Object();
@@ -80,7 +73,7 @@ public class ConnectionManager {
         this(username, listener, Config.HANDSHAKE_TIMEOUT_MS);
     }
 
-    /** Package-private: lets tests use a short handshake timeout. */
+    // Package-private: lets tests use a short handshake timeout.
     ConnectionManager(String username, ConnectionListener listener, int handshakeTimeoutMs) {
         if (!Username.isValid(username)) {
             throw new IllegalArgumentException("Invalid user name: " + Username.RULES);
@@ -136,7 +129,7 @@ public class ConnectionManager {
 
     /**
      * Client mode: connect to a peer. Returns immediately; the result arrives through the listener
-     * ({@code onStateChanged(CONNECTED)} + {@code onPeerConnected}, or {@code onError}).
+     * onStateChanged(CONNECTED) + onPeerConnected, or onError.
      *
      * @throws ConnectionException if not DISCONNECTED or the arguments are invalid
      */
@@ -196,7 +189,7 @@ public class ConnectionManager {
     /**
      * Ends whatever is going on: stops waiting (LISTENING), aborts a connection attempt (CONNECTING)
      * or says goodbye and closes (CONNECTED). Does nothing when already DISCONNECTED.
-     * Takes at most {@link Config#CLOSE_GRACE_MS} (waiting for the peer / for the port to be released).
+     * Takes at most Config.CLOSE_GRACE_MS (waiting for the peer / for the port to be released).
      */
     public void disconnect() {
         ServerSocket stopListening = null;
@@ -239,7 +232,7 @@ public class ConnectionManager {
 
     // ------------------------------------------------------------------ worker threads
 
-    /** Host mode, accept thread: wait for exactly one peer, then serve it. */
+    // Host mode, accept thread: wait for exactly one peer, then serve it.
     private void acceptOnce(ServerSocket ss) {
         Socket peer;
         try {
@@ -275,7 +268,7 @@ public class ConnectionManager {
         runSession(s);
     }
 
-    /** Client mode, connect thread: open the socket, then serve it. */
+    // Client mode, connect thread: open the socket, then serve it.
     private void connectAndRun(Session s, String host, int port, int timeoutMs) {
         try {
             s.socket.connect(new InetSocketAddress(host, port), timeoutMs);
@@ -287,14 +280,12 @@ public class ConnectionManager {
         runSession(s);
     }
 
-    /** Both modes, same thread continues: handshake, then read messages until the connection ends. */
+    // Both modes, same thread continues: handshake, then read messages until the connection ends.
     private void runSession(Session s) {
         s.readerThread = Thread.currentThread();
         String peerName;
         try {
-            s.in = new LineReader(
-                    new InputStreamReader(s.socket.getInputStream(), StandardCharsets.UTF_8),
-                    Config.MAX_LINE_LENGTH);
+            s.in = new LineReader(new InputStreamReader(s.socket.getInputStream(), StandardCharsets.UTF_8), Config.MAX_LINE_LENGTH);
             s.out = new BufferedWriter(new OutputStreamWriter(s.socket.getOutputStream(), StandardCharsets.UTF_8));
             write(s, ProtocolMessage.hello(username));
             peerName = awaitHello(s);
@@ -318,7 +309,7 @@ public class ConnectionManager {
         readLoop(s);
     }
 
-    /** Waits for the peer's HELLO. Garbage lines are dropped, but the total wait is limited. */
+    // Waits for the peer's HELLO. Garbage lines are dropped, but the total wait is limited.
     private String awaitHello(Session s) throws IOException {
         long deadline = System.currentTimeMillis() + handshakeTimeoutMs;
         while (true) {
@@ -353,7 +344,7 @@ public class ConnectionManager {
         }
     }
 
-    /** The receive loop. Bad lines are dropped and the connection stays up (spec 3.5). */
+    // The receive loop. Bad lines are dropped and the connection stays up.
     private void readLoop(Session s) {
         try {
             while (true) {
@@ -437,7 +428,7 @@ public class ConnectionManager {
         fireState(ConnectionState.DISCONNECTED);
     }
 
-    /** Ends a session that never got established, reporting the error. */
+    // Ends a session that never got established, reporting the error.
     private void failSession(Session s, String error) {
         endSession(s, null, error);
     }
@@ -484,7 +475,7 @@ public class ConnectionManager {
         }
     }
 
-    /** Must be called with {@code lock} held. */
+    // Must be called with lock held.
     private void requireDisconnected() throws ConnectionException {
         switch (state) {
             case DISCONNECTED -> { }
@@ -498,7 +489,7 @@ public class ConnectionManager {
         notifyListener(l -> l.onStateChanged(newState));
     }
 
-    /** A buggy listener must not kill our worker threads. */
+    // A buggy listener must not kill our worker threads.
     private void notifyListener(Consumer<ConnectionListener> call) {
         try {
             call.accept(listener);
@@ -526,7 +517,7 @@ public class ConnectionManager {
 
     private static Thread startThread(String name, Runnable task) {
         Thread thread = new Thread(task, name);
-        thread.setDaemon(true);                       // never keep the JVM alive
+        thread.setDaemon(true);
         thread.start();
         return thread;
     }
@@ -534,12 +525,9 @@ public class ConnectionManager {
     private static void closeQuietly(Closeable closeable) {
         try {
             closeable.close();
-        } catch (IOException ignored) {
-            // nothing useful to do
-        }
+        } catch (IOException ignored) {}
     }
 
-    /** Short, readable text for an exception (the raw messages are often cryptic). */
     private static String describe(IOException e) {
         if (e instanceof SocketTimeoutException) return "timed out";
         if (e instanceof UnknownHostException) return "unknown host";

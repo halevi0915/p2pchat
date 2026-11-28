@@ -25,13 +25,6 @@ class LineReaderTest {
     }
 
     @Test
-    void toleratesCrLf() throws Exception {
-        LineReader r = readerFor("one\r\ntwo\r\n", 100);
-        assertEquals("one", r.readLine());
-        assertEquals("two", r.readLine());
-    }
-
-    @Test
     void emptyLinesAreReturnedAsEmptyStrings() throws Exception {
         LineReader r = readerFor("\n\nx\n", 100);
         assertEquals("", r.readLine());

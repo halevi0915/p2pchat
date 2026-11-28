@@ -26,7 +26,6 @@ Fájl: `contacts_<felhasználónév>.json`, kontaktok tömbje (`name`, `host`, `
 
 - Hiányzó fájl → üres lista, hiba nélkül.
 - Sérült fájl (nem JSON, nem tömb, üres, hibás elem, ismétlődő név, érvénytelen UTF-8) → `StorageException`; a hívó hibaüzenetet mutat és üres listával folytat.
-- Mentés: előbb `.tmp` fájlba ír, majd lecseréli az eredetit, így összeomlás közben sem sérül a régi fájl.
 - Sérült fájl betöltése után az első mentés felülírja a sérült fájlt.
 
 ## 4. Hálózati protokoll

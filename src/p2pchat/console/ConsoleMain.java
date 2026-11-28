@@ -1,5 +1,15 @@
 package p2pchat.console;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import p2pchat.Config;
 import p2pchat.model.ChatHistory;
 import p2pchat.model.Contact;
@@ -14,33 +24,19 @@ import p2pchat.network.DisconnectReason;
 import p2pchat.storage.ContactStorage;
 import p2pchat.storage.StorageException;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-
 /**
  * Console client: every feature of the backend can be used from the terminal, without the GUI.
  * Start it in two terminals, host in one, connect from the other:
- * <pre>
  *   terminal 1:  /host 5001
  *   terminal 2:  /connect 127.0.0.1 5001
- * </pre>
  * Any line that does not start with '/' is sent as a chat message. Type /help for all commands.
- * Chat output goes to stdout, log lines (see {@link p2pchat.Log}) go to stderr.
+ * Chat output goes to stdout, log lines (see p2pchat.Log) go to stderr.
  *
- * <p>Contacts are loaded from {@code contacts_<username>.json} in the working directory at start
- * and saved automatically after every change (spec UC7).
+ * Contacts are loaded from contacts_<username>.json in the working directory at start
+ * and saved automatically after every change.
  */
 public final class ConsoleMain {
-    private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private static final String HELP = String.join("\n",
             "Connection:  /host <port>   /connect <host> <port>   /call <contact>   /disconnect   /state",
@@ -56,7 +52,7 @@ public final class ConsoleMain {
 
     /** Listener threads add messages, the main thread reads them: always access it inside synchronized (history). */
     private final ChatHistory history = new ChatHistory();
-    /** Only used by the main (command) thread. */
+    /** Only used by the main thread. */
     private final ContactList contacts;
 
     /**
@@ -78,9 +74,7 @@ public final class ConsoleMain {
             System.out.print("User name (" + Username.RULES + "): ");
             System.out.flush();
             String line = in.readLine();
-            if (line == null) {
-                return;
-            }
+            if (line == null) { return; }
             name = line.trim();
         }
         new ConsoleMain(name, in, System.out, Path.of(".")).run();
@@ -93,23 +87,20 @@ public final class ConsoleMain {
         String line;
         while ((line = in.readLine()) != null) {
             line = line.trim();
-            if (line.isEmpty()) {
-                continue;
-            }
+            if (line.isEmpty()) { continue; }
             if (line.startsWith("/")) {
-                if (!handleCommand(line)) {
-                    break;
-                }
-            } else {
-                sendChat(line);
-            }
+                if (!handleCommand(line)) { break; }
+            } 
+            else { sendChat(line); }
         }
         manager.disconnect();
     }
 
     // ------------------------------------------------------------------ commands
 
-    /** @return false when the program should exit */
+    /**
+     * @return false when the program should exit
+     */
     private boolean handleCommand(String line) {
         String[] part = line.split("\\s+");
         try {
@@ -166,7 +157,7 @@ public final class ConsoleMain {
         return true;
     }
 
-    /** Checks the number of arguments after the command word; prints the usage if it is wrong. */
+    // Checks the number of arguments after the command word; prints the usage if it is wrong.
     private boolean hasArgs(String[] part, int expected, String usage) {
         if (part.length - 1 == expected) {
             return true;
@@ -278,7 +269,7 @@ public final class ConsoleMain {
 
     // ------------------------------------------------------------------ events from the network
 
-    /** Prints every event. Called from background threads, which is fine for a PrintStream. */
+    // Prints every event. Called from background threads, which is fine for a PrintStream.
     private final class PrintingListener implements ConnectionListener {
         @Override
         public void onStateChanged(ConnectionState state) {
