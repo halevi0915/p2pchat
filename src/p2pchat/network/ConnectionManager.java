@@ -16,7 +16,6 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.function.Consumer;
-
 import javax.swing.SwingUtilities;
 import p2pchat.Config;
 import p2pchat.Log;
@@ -541,8 +540,8 @@ public class ConnectionManager {
     // ------------------------------------------------------------------ Swing helpers
 
     /**
-     * A {@link ConnectionListener} that automatically wraps callbacks in
-     * {@link SwingUtilities#invokeLater} for safe use on the Event Dispatch Thread.
+     * A ConnectionListener that automatically wraps callbacks in
+     * SwingUtilities.invokeLater for safe use on the Event Dispatch Thread.
      */
     public static class SwingListener implements ConnectionListener {
         private final Consumer<ConnectionState> onStateChanged;

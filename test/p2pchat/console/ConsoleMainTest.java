@@ -15,7 +15,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Commands that do not need a network connection. The network side is covered by ConnectionManagerTest. */
+// Commands that do not need a network connection. The network side is covered by ConnectionManagerTest.
 class ConsoleMainTest {
 
     @TempDir
@@ -26,7 +26,7 @@ class ConsoleMainTest {
         Log.setEnabled(false);
     }
 
-    /** Runs one console session with the given input lines and returns everything it printed. */
+    // Runs one console session with the given input lines and returns everything it printed.
     private String session(String user, String... lines) throws Exception {
         String input = String.join("\n", lines) + "\n";
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

@@ -11,7 +11,7 @@ import java.util.Objects;
 public final class ContactList {
     private final List<Contact> contacts = new ArrayList<>();
 
-    /** Adds the contact; returns false (and changes nothing) if the name already exists. */
+    // Adds the contact; returns false (and changes nothing) if the name already exists.
     public boolean add(Contact contact) {
         Objects.requireNonNull(contact, "contact");
         synchronized (contacts) {
@@ -21,7 +21,7 @@ public final class ContactList {
         }
     }
 
-    /** Removes the contact with this name; returns false if there is none. */
+    // Removes the contact with this name; returns false if there is none.
     public boolean remove(String name) {
         synchronized (contacts) {
             Contact found = findByName(name);
@@ -41,7 +41,7 @@ public final class ContactList {
         return null;
     }
 
-    /** Unmodifiable snapshot of the current contacts. */
+    // Unmodifiable snapshot of the current contacts.
     public List<Contact> getAll() {
         synchronized (contacts) {
             return List.copyOf(contacts);

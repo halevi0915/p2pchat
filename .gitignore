@@ -2,4 +2,3 @@ out/
 bin/
 lib/*.jar
 contacts_*.json
-contacts_*.json.tmp

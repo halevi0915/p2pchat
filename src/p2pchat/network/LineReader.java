@@ -21,7 +21,7 @@ final class LineReader {
     }
 
     /**
-     * @return the next line without its line ending, or {@code null} at end of stream
+     * @return the next line without its line ending, or null at end of stream
      *         (a final line without '\n' is discarded: the peer died in the middle of it)
      * @throws LineTooLongException the line was too long; it is skipped, the next call continues after it
      * @throws IOException the stream failed or the socket timeout expired

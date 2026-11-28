@@ -39,7 +39,7 @@ class ConnectionManagerTest {
 
     // ------------------------------------------------------------------ test helpers
 
-    /** Records every callback as a short string such as "STATE:CONNECTED" or "MSG:alice:hi". */
+    // Records every callback as a short string such as "STATE:CONNECTED" or "MSG:alice:hi".
     static final class Recorder implements ConnectionListener {
         private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();
         private final List<String> all = new CopyOnWriteArrayList<>();
@@ -55,7 +55,7 @@ class ConnectionManagerTest {
         @Override public void onDisconnected(DisconnectReason r) { record("DISC:" + r); }
         @Override public void onError(String message) { record("ERR:" + message); }
 
-        /** Waits for the next event that starts with the prefix; earlier events are skipped. */
+        // Waits for the next event that starts with the prefix; earlier events are skipped.
         String await(String prefix) throws InterruptedException {
             long end = System.currentTimeMillis() + WAIT_MS;
             while (true) {
@@ -75,7 +75,7 @@ class ConnectionManagerTest {
         }
     }
 
-    /** A manager together with its recorder. */
+    // A manager together with its recorder.
     static final class Peer {
         final Recorder events = new Recorder();
         final ConnectionManager manager;
@@ -113,7 +113,7 @@ class ConnectionManagerTest {
         }
     }
 
-    /** alice hosts, bob connects, both finished the handshake. */
+    // alice hosts, bob connects, both finished the handshake.
     private Peer[] connectedPair() throws Exception {
         Peer alice = peer("alice");
         Peer bob = peer("bob");
@@ -124,7 +124,7 @@ class ConnectionManagerTest {
         return new Peer[]{alice, bob};
     }
 
-    /** A raw socket connected to a hosting manager; has already sent its HELLO and been accepted. */
+    // A raw socket connected to a hosting manager; has already sent its HELLO and been accepted.
     private Socket rawClientOf(Peer host, String rawName) throws Exception {
         int port = host.manager.startHosting(0);
         Socket raw = track(new Socket(LOCALHOST, port));

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** The messages of the current conversation, oldest first. Thread-safe: all operations are synchronized. */
+// The messages of the current conversation, oldest first. Thread-safe: all operations are synchronized.
 public final class ChatHistory {
     private final List<Message> messages = new ArrayList<>();
 
@@ -15,7 +15,7 @@ public final class ChatHistory {
         }
     }
 
-    /** Unmodifiable snapshot, oldest message first. */
+    // Unmodifiable snapshot, oldest message first.
     public List<Message> getAll() {
         synchronized (messages) {
             return List.copyOf(messages);

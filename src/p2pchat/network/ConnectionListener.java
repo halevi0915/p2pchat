@@ -8,7 +8,7 @@ import p2pchat.model.Message;
  * Threading: all methods are called on background threads, never on the Swing thread.
  * A GUI implementation must wrap its work in SwingUtilities.invokeLater.
  * Callbacks are never made while the manager holds its internal lock, so it is safe to call
- * the manager (for example {@code disconnect()}) from inside a callback.
+ * the manager (for example disconnect()) from inside a callback.
  */
 public interface ConnectionListener {
 

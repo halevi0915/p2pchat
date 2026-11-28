@@ -50,9 +50,9 @@ public final class ConsoleMain {
     private final ContactStorage storage = new ContactStorage();
     private final Path contactsFile;
 
-    /** Thread-safe: callbacks run from background threads but ChatHistory handles synchronization. */
+    // Thread-safe: callbacks run from background threads but ChatHistory handles synchronization.
     private final ChatHistory history = new ChatHistory();
-    /** Only used by the main (command) thread. */
+    // Only used by the main thread.
     private final ContactList contacts;
 
     /**
@@ -80,7 +80,7 @@ public final class ConsoleMain {
         new ConsoleMain(name, in, System.out, Path.of(".")).run();
     }
 
-    /** Reads commands until /quit or end of input (Ctrl+D), then closes the connection. */
+    // Reads commands until /quit or end of input (Ctrl+D), then closes the connection.
     void run() throws IOException {
         out.println("Hello " + manager.getUsername() + "! Type /help for the commands.");
 

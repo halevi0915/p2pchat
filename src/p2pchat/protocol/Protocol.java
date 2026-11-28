@@ -17,7 +17,7 @@ public final class Protocol {
 
     private Protocol() {}
 
-    /** The JSON text of the message; always a single line. */
+    // The JSON text of the message; always a single line.
     public static String encode(ProtocolMessage message) {
         return GSON.toJson(message);
     }
