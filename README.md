@@ -1,12 +1,24 @@
-# P2P chat (backend, phases 0-4)
+# P2P Chat
 
-Java / Swing peer-to-peer chat over TCP. This snapshot contains the complete **backend** (model,
-storage, protocol, network) and a console client. The Swing GUI (phases 5-7) is still to do.
+A Java Swing peer-to-peer chat over TCP, with no central server. Two people connect their
+computers directly: one side hosts (listens on a port), the other joins (connects to that
+port). There are two front-ends sharing one backend: a Swing graphical client and a text
+console client.
+
+## Requirements
+
+- JDK 17 or newer (tested with 21).
+- `curl` (used by `./build.sh libs` to download the dependencies).
 
 ## Setup (Linux / WSL)
 
-1. JDK 17 or newer (tested with 21), `curl`.
-2. `./build.sh libs` downloads Gson and JUnit into `lib/`.
+Run this once to download Gson 2.11.0 and the JUnit console launcher into `lib/`:
+
+```
+./build.sh libs
+```
+
+Windows users run the same subcommands with `build.bat` instead of `./build.sh`.
 
 ## Commands
 
@@ -14,63 +26,59 @@ storage, protocol, network) and a console client. The Swing GUI (phases 5-7) is 
 |---|---|
 | compile | `./build.sh` |
 | run all tests | `./build.sh test` |
-| console client | `./build.sh console alice` |
+| console client | `./build.sh console <user>` |
+| graphical client | `./build.sh gui [user]` |
 
-## Console client
+On Linux/WSL, `./build.sh gui [user]` launches the native Windows `java.exe` so the window is a
+real Windows window. On Windows, use `build.bat gui [user]`. The optional `user` argument only
+pre-fills the login field.
 
-A full text client: every backend feature can be used from the terminal. Try it in two terminals:
+## Quick start (console, two terminals)
 
 ```
 terminal 1:  ./build.sh console alice      then   /host 5001
 terminal 2:  ./build.sh console bob        then   /connect 127.0.0.1 5001
 ```
-Text that does not start with `/` is sent as a chat message.
 
-| Command | |
-|---|---|
-| `/host <port>` | wait for a peer |
-| `/connect <host> <port>` | connect to a peer |
-| `/call <contact>` | connect to a saved contact |
-| `/disconnect` | graceful goodbye (the other side shows "left"); cancels a running wait |
-| `/state` | current connection state |
-| `/contacts`, `/add <name> <host> <port>`, `/del <name>` | contact list, saved automatically to `contacts_<user>.json` in the working directory |
-| `/history`, `/clear` | messages of this session with time stamps |
-| `/help`, `/quit` | |
+Any line that does not start with `/` is sent as a chat message. Type `/help` for the full list
+of commands.
 
-Closing a terminal abruptly (Ctrl+C) = the other side shows "connection lost".
-Log lines (`[TAG] ...`) go to stderr: hide them with `2>/dev/null`, save them with `2>log.txt`.
-
-## Layout
+## Source layout
 
 ```
 src/p2pchat/
-  Config.java, Log.java          constants (Roomy's conf.py) and a tiny logger
+  Config.java, Log.java          shared constants and a tiny stderr logger
   model/       Message, Contact, ContactList, ChatHistory, Username
   storage/     ContactStorage (Gson), StorageException
   protocol/    ProtocolMessage, MessageType, Protocol (encode/parse), ProtocolException
   network/     ConnectionManager (+ ConnectionListener, ConnectionState, DisconnectReason,
                ConnectionException, LineReader)
-  console/     ConsoleMain  - full console client (all features, no GUI)
-test/p2pchat/  JUnit 5 tests mirroring src (157 tests, real sockets on localhost)
-docs/          dev-notes-hu.md - draft of the developer spec for phases 1-4 (Hungarian)
+  console/     ConsoleMain  - full text client, every feature, no GUI
+  gui/         AppFrame, LoginPanel, ChatScene and the Swing widgets
+test/p2pchat/  JUnit 5 tests mirroring src (real sockets on localhost)
+docs/          dev-notes-hu.md - an early Hungarian draft of the developer notes
 ```
 
-## Wire protocol
+## Wire protocol (in short)
 
-One JSON object per line (UTF-8, `\n`-terminated), with a `type` field:
+One JSON object per line (UTF-8, `\n` terminated), each with a `type` field:
 
 ```
 {"type":"hello","username":"alice","timestamp":1732180000000}
 {"type":"chat","username":"alice","content":"hi!","timestamp":1732180005000}
 {"type":"bye","timestamp":1732180100000}
 ```
-Both sides send `hello` right after the TCP connection is up and wait for the other's `hello`.
-Lines that are not valid messages are dropped; the connection stays up.
 
-## What the GUI phases will use
+Both sides send `hello` as soon as the TCP connection is up and wait for the other's `hello`.
+Lines that are not valid messages are dropped and the connection stays up.
 
-`ConnectionManager` is the only class the GUI needs on the network side:
-`startHosting(port)`, `connect(host, port, timeoutMs)`, `sendChat(text)`, `disconnect()`, `getState()`.
-Everything else comes back through a `ConnectionListener` **on background threads** - wrap the
-callbacks in `SwingUtilities.invokeLater`. Contacts: `ContactStorage.load/save`, file name from
-`ContactStorage.fileNameFor(username)`.
+## More documentation
+
+- [developer specification.md](developer%20specification.md): architecture, components, UML and
+  sequence diagrams, the connection state machine, threading model and the full wire protocol.
+- [user specification.md](user%20specification.md): a user guide with install and run steps,
+  a GUI walkthrough, the console command reference and common use cases.
+
+## License
+
+There is no license file in this repository.
