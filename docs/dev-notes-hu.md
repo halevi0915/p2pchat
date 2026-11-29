@@ -64,4 +64,19 @@ Soronként egy JSON objektum (UTF-8, `\n` lezárással), `type` mezővel:
 
 ## 6. Tesztelés
 
-150 JUnit 5 teszt: modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, a `ConsoleMain` nem hálózati parancsai, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
+196 JUnit 5 teszt (ebből 46 a GUI logikára): modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, a `ConsoleMain` nem hálózati parancsai, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
+
+## 7. Grafikus felület (`p2pchat.gui`)
+
+Indítás: Windowson `build.bat gui [felhasználónév]` (JDK 21+ kell; első alkalommal `build.bat libs`), WSL-ből `./build.sh gui [felhasználónév]` (ez a Windowsos `java.exe`-vel indítja az ablakot, a WSLg-t nem használja). A név csak előtölti a belépő mezőt, így két példány gyorsan indítható; a `gui` parancs szándékosan nem törli az `out` mappát, hogy a második példány ne törölje az első osztályait.
+
+**Szerkezet.** A logika Swing nélküli osztályokban van, ezért kijelző nélkül tesztelhető: `InputChecks` (felhasználónév, port, cím ellenőrzése, felhasználónak szóló hibaüzenetekkel), `Texts` (állapot- és bontási szövegek, időformátum), `ContactBook` (kontaktlista + fájl; minden módosítás azonnal mentődik, sikertelen mentésnél a módosítás visszavonódik). A widgetek vékonyak: `LoginPanel`, `StatusBar`, `ContactsPanel`, `ConnectPanel`, `WaitingPanel`, `ChatView`, `InputBar`. A `ChatScene` köti össze őket a `ConnectionManager`-rel, az `AppFrame` az ablak (F11 teljes képernyő, Esc kilép belőle).
+
+**Nézetek.** Belépés → chat jelenet. A fő panel a kapcsolat állapotától függően három oldal között vált: *host/join* (`DISCONNECTED`), *várakozás* (`LISTENING`/`CONNECTING`, Mégse gombbal), *chat* (`CONNECTED`).
+
+**Szálkezelés.** A `ConnectionManager.swingListener` minden visszahívást az EDT-n ad át, így a GUI kódban nincs külön szinkronizáció. A `ChatScene` az utoljára kért kapcsolatot (host/join) magának jegyzi meg, mert a háttérréteg a partner címét nem adja ki.
+
+**Ismert korlát.** Host módban a partner címe nem ismert, ezért a „Save as contact" gomb csak csatlakozás (join) után jelenik meg.
+
+**Tesztelés.** A rajzolt részeket kézzel ellenőriztem; kijelző nélkül képfájlba renderelve (`paint` `BufferedImage`-re) és két `ChatScene` példánnyal localhoston (host, join, üzenetváltás, elutasított csatlakozás, bontás).
+
