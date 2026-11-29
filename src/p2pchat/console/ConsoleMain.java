@@ -182,7 +182,6 @@ public final class ConsoleMain {
         try {
             Message sent = manager.sendChat(text);
             record(sent);
-            out.println("[me] " + sent.getText());
         } catch (ConnectionException e) {
             out.println("! " + e.getMessage());
         }
