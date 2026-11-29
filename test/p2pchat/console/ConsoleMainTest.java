@@ -233,6 +233,43 @@ class ConsoleMainTest {
         assertFalse(thread.isAlive());
     }
 
+    // The peer vanishes without a BYE: the console must report the "connection lost" wording,
+    // not the "you closed the connection" (LOCAL_CLOSE) one.
+    @Test
+    void reportsConnectionLostWhenThePeerVanishesWithoutSayingBye() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PipedWriter keyboard = new PipedWriter();
+        ConsoleMain console = new ConsoleMain("alice", new BufferedReader(new PipedReader(keyboard)),
+                new PrintStream(bytes, true, StandardCharsets.UTF_8), dir);
+        Thread thread = new Thread(() -> {
+            try {
+                console.run();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        thread.start();
+
+        try (ServerSocket server = new ServerSocket(0)) {
+            type(keyboard, "/connect 127.0.0.1 " + server.getLocalPort());
+            try (Socket peer = server.accept()) {
+                BufferedReader fromConsole = new BufferedReader(new InputStreamReader(peer.getInputStream(), StandardCharsets.UTF_8));
+                Writer toConsole = new OutputStreamWriter(peer.getOutputStream(), StandardCharsets.UTF_8);
+
+                assertEquals("alice", Protocol.parse(fromConsole.readLine()).getUsername());
+                toConsole.write(Protocol.encode(ProtocolMessage.hello("bob")) + "\n");
+                toConsole.flush();
+                awaitOutput(bytes, "* connected with bob");
+            }                                                  // peer socket closes here: EOF, no BYE
+
+            awaitOutput(bytes, "* connection lost (the other side vanished)");
+        }
+
+        type(keyboard, "/quit");
+        thread.join(5000);
+        assertFalse(thread.isAlive());
+    }
+
     private static void type(Writer keyboard, String line) throws IOException {
         keyboard.write(line + "\n");
         keyboard.flush();
