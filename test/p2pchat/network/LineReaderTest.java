@@ -57,7 +57,7 @@ class LineReaderTest {
 
     @Test
     void tooLongLineIsSkippedAndReadingContinues() throws Exception {
-        LineReader r = readerFor("ok1\n" + "x".repeat(50) + "\nok2\n", 10);
+        LineReader r = readerFor("ok1\n" + "x".repeat(11) + "\nok2\n", 10);   // one over the limit
         assertEquals("ok1", r.readLine());
         assertThrows(LineTooLongException.class, r::readLine);
         assertEquals("ok2", r.readLine());

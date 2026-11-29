@@ -2,10 +2,12 @@ package p2pchat.model;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChatHistoryTest {
 
     @Test
-    void keepsOrder() {
+    void keepsOrderAndCanBeCleared() {
         ChatHistory history = new ChatHistory();
         Message first = new Message("a", "1", 1);
         Message second = new Message("b", "2", 2);
@@ -21,12 +23,7 @@ class ChatHistoryTest {
         history.add(second);
         assertEquals(List.of(first, second), history.getAll());
         assertEquals(2, history.size());
-    }
 
-    @Test
-    void clearEmptiesIt() {
-        ChatHistory history = new ChatHistory();
-        history.add(new Message("a", "1", 1));
         history.clear();
         assertEquals(0, history.size());
         assertTrue(history.getAll().isEmpty());
@@ -45,80 +42,30 @@ class ChatHistoryTest {
         assertThrows(NullPointerException.class, () -> new ChatHistory().add(null));
     }
 
+    // Several threads add and read at the same time: nothing may be lost and nothing may throw.
     @Test
-    void concurrentAddOperations() throws InterruptedException {
+    void concurrentAddsAndReadsAreSafe() throws Exception {
         ChatHistory history = new ChatHistory();
-        int numThreads = 50;
-        int messagesPerThread = 100;
-        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(numThreads);
-
-        for (int i = 0; i < numThreads; i++) {
-            final int threadId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < messagesPerThread; j++) {
-                        history.add(new Message("user" + threadId, "msg" + j, System.currentTimeMillis()));
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
-        }
-        startLatch.countDown();
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        assertEquals(numThreads * messagesPerThread, history.size());
-        executor.shutdown();
-    }
-
-    @Test
-    void concurrentAddAndReadOperations() throws InterruptedException {
-        ChatHistory history = new ChatHistory();
-        int numThreads = 10;
-        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(numThreads);
-
-        // Writers
-        for (int i = 0; i < numThreads / 2; i++) {
-            final int writerId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < 50; j++) {
-                        history.add(new Message("writer" + writerId, "msg" + j, System.currentTimeMillis()));
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
-        }
-
-        // Readers
-        for (int i = 0; i < numThreads / 2; i++) {
-            final int readerId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < 100; j++) {
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CyclicBarrier start = new CyclicBarrier(8);                // all threads begin at the same moment
+        try {
+            List<Future<?>> tasks = new ArrayList<>();
+            for (int t = 0; t < 8; t++) {
+                tasks.add(pool.submit(() -> {
+                    start.await();
+                    for (int i = 0; i < 2000; i++) {
+                        history.add(new Message("u", "m", i));
                         history.getAll();
                     }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
+                    return null;                          // makes this a Callable, which may throw
+                }));
+            }
+            for (Future<?> task : tasks) {
+                task.get(10, TimeUnit.SECONDS);       // rethrows anything a worker thread threw
+            }
+        } finally {
+            pool.shutdownNow();
         }
-
-        startLatch.countDown();
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        executor.shutdown();
+        assertEquals(16000, history.size());
     }
 }

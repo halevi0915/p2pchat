@@ -2,3 +2,4 @@ out/
 bin/
 lib/*.jar
 contacts_*.json
+*:Zone.Identifier*:Zone.Identifier

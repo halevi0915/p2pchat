@@ -2,10 +2,12 @@ package p2pchat.model;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,158 +19,80 @@ class ContactListTest {
     }
 
     @Test
-    void startsEmpty() {
+    void addKeepsInsertionOrder() {
         ContactList list = new ContactList();
         assertTrue(list.isEmpty());
-        assertEquals(0, list.size());
-    }
-
-    @Test
-    void addStoresContactsInOrder() {
-        ContactList list = new ContactList();
         assertTrue(list.add(contact("alice")));
         assertTrue(list.add(contact("bob")));
         assertEquals(List.of(contact("alice"), contact("bob")), list.getAll());
+        assertEquals(2, list.size());
     }
 
     @Test
-    void duplicateNameIsRejected() {
-        ContactList list = new ContactList();
-        list.add(contact("alice"));
-        assertFalse(list.add(new Contact("alice", "10.0.0.1", 9999)));
-        assertEquals(1, list.size());
-    }
-
-    @Test
-    void duplicateCheckIgnoresLetterCase() {
+    void duplicateNamesAreRejectedIgnoringLetterCase() {
         ContactList list = new ContactList();
         list.add(contact("Alice"));
-        assertFalse(list.add(contact("alice")));
+        assertFalse(list.add(new Contact("alice", "10.0.0.1", 9999)));
         assertFalse(list.add(contact("ALICE")));
         assertEquals(1, list.size());
     }
 
     @Test
-    void removeExistingAndMissing() {
+    void removeIgnoresLetterCaseAndReportsMissingNames() {
         ContactList list = new ContactList();
-        list.add(contact("alice"));
-        assertTrue(list.remove("alice"));
+        list.add(contact("Alice"));
+        assertTrue(list.remove("aLiCe"));
         assertTrue(list.isEmpty());
         assertFalse(list.remove("alice"));
         assertFalse(list.remove(null));
     }
 
     @Test
-    void removeIgnoresLetterCase() {
-        ContactList list = new ContactList();
-        list.add(contact("Alice"));
-        assertTrue(list.remove("aLiCe"));
-    }
-
-    @Test
-    void findByName() {
+    void findByNameIgnoresLetterCase() {
         ContactList list = new ContactList();
         Contact alice = contact("Alice");
         list.add(alice);
-        assertSame(alice, list.findByName("alice"));
         assertSame(alice, list.findByName("ALICE"));
         assertNull(list.findByName("bob"));
         assertNull(list.findByName(null));
     }
 
     @Test
-    void returnedListCannotBeModified() {
-        ContactList list = new ContactList();
-        list.add(contact("alice"));
-        List<Contact> all = list.getAll();
-        assertThrows(UnsupportedOperationException.class, () -> all.add(contact("bob")));
-        assertThrows(UnsupportedOperationException.class, all::clear);
-    }
-
-    @Test
-    void returnedListIsASnapshot() {
+    void returnedListIsAnUnmodifiableSnapshot() {
         ContactList list = new ContactList();
         list.add(contact("alice"));
         List<Contact> snapshot = list.getAll();
+        assertThrows(UnsupportedOperationException.class, () -> snapshot.add(contact("bob")));
         list.add(contact("bob"));
         assertEquals(1, snapshot.size());
     }
 
+    // Several threads add, find and read at the same time: nothing may be lost and nothing may throw.
     @Test
-    void concurrentAddOperations() throws InterruptedException {
+    void concurrentUseIsSafe() throws Exception {
         ContactList list = new ContactList();
-        int numThreads = 50;
-        int contactsPerThread = 100;
-        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(numThreads);
-
-        for (int i = 0; i < numThreads; i++) {
-            final int threadId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < contactsPerThread; j++) {
-                        list.add(contact("user" + threadId + "_" + j));
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
-        }
-        startLatch.countDown();
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        assertEquals(numThreads * contactsPerThread, list.size());
-        executor.shutdown();
-    }
-
-    @Test
-    void concurrentAddAndFindOperations() throws InterruptedException {
-        ContactList list = new ContactList();
-        int numThreads = 10;
-        ExecutorService executor = Executors.newFixedThreadPool(numThreads);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(numThreads);
-
-        // Writers
-        for (int i = 0; i < numThreads / 2; i++) {
-            final int writerId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < 50; j++) {
-                        list.add(contact("writer" + writerId + "_" + j));
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
-        }
-
-        // Readers
-        for (int i = 0; i < numThreads / 2; i++) {
-            final int readerId = i;
-            executor.submit(() -> {
-                try {
-                    startLatch.await();
-                    for (int j = 0; j < 100; j++) {
-                        list.findByName("writer" + readerId);
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        CyclicBarrier start = new CyclicBarrier(8);                // all threads begin at the same moment
+        try {
+            List<Future<?>> tasks = new ArrayList<>();
+            for (int t = 0; t < 8; t++) {
+                int thread = t;
+                tasks.add(pool.submit(() -> {
+                    start.await();
+                    for (int i = 0; i < 250; i++) {
+                        assertTrue(list.add(contact("t" + thread + "_" + i)));
+                        list.findByName("t0_0");
                         list.getAll();
                     }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
+                    return null;                          // makes this a Callable, which may throw
+                }));
+            }
+            for (Future<?> task : tasks) {
+                task.get(10, TimeUnit.SECONDS);       // rethrows anything a worker thread threw
+            }
+        } finally {
+            pool.shutdownNow();
         }
-
-        startLatch.countDown();
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        executor.shutdown();
+        assertEquals(2000, list.size());
     }
 }

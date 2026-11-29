@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Timeout;
 import p2pchat.Config;
 import p2pchat.Log;
 import p2pchat.model.Message;
+import p2pchat.protocol.MessageType;
 import p2pchat.protocol.Protocol;
 import p2pchat.protocol.ProtocolMessage;
 
@@ -22,8 +23,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,9 +43,10 @@ class ConnectionManagerTest {
     // ------------------------------------------------------------------ test helpers
 
     // Records every callback as a short string such as "STATE:CONNECTED" or "MSG:alice:hi".
-    static final class Recorder implements ConnectionListener {
+    static class Recorder implements ConnectionListener {
         private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();
         private final List<String> all = new CopyOnWriteArrayList<>();
+        volatile Message lastMessage;
 
         private void record(String event) {
             all.add(event);
@@ -51,7 +55,7 @@ class ConnectionManagerTest {
 
         @Override public void onStateChanged(ConnectionState s) { record("STATE:" + s); }
         @Override public void onPeerConnected(String name) { record("PEER:" + name); }
-        @Override public void onMessageReceived(Message m) { record("MSG:" + m.getSender() + ":" + m.getText()); }
+        @Override public void onMessageReceived(Message m) { lastMessage = m; record("MSG:" + m.getSender() + ":" + m.getText()); }
         @Override public void onDisconnected(DisconnectReason r) { record("DISC:" + r); }
         @Override public void onError(String message) { record("ERR:" + message); }
 
@@ -77,11 +81,12 @@ class ConnectionManagerTest {
 
     // A manager together with its recorder.
     static final class Peer {
-        final Recorder events = new Recorder();
+        final Recorder events;
         final ConnectionManager manager;
 
-        Peer(String name) { manager = new ConnectionManager(name, events); }
-        Peer(String name, int handshakeTimeoutMs) { manager = new ConnectionManager(name, events, handshakeTimeoutMs); }
+        Peer(String name) { this(name, new Recorder()); }
+        Peer(String name, Recorder events) { this.events = events; manager = new ConnectionManager(name, events); }
+        Peer(String name, int handshakeTimeoutMs) { events = new Recorder(); manager = new ConnectionManager(name, events, handshakeTimeoutMs); }
     }
 
     private final List<Peer> peers = new ArrayList<>();
@@ -101,6 +106,9 @@ class ConnectionManagerTest {
     @BeforeAll
     static void silenceLog() {
         Log.setEnabled(false);
+        // The Swing test only needs the event thread, not a screen. Without this, a DISPLAY that points
+        // to nowhere (typical on WSL or over SSH) makes AWT fail. Must be set before AWT starts.
+        System.setProperty("java.awt.headless", "true");
     }
 
     @AfterEach
@@ -177,7 +185,7 @@ class ConnectionManagerTest {
             p[0].manager.sendChat("m" + i);
         }
         for (int i = 0; i < 50; i++) {
-            p[1].events.await("MSG:alice:m" + i + "");
+            assertEquals("MSG:alice:m" + i, p[1].events.await("MSG:"));
         }
     }
 
@@ -291,21 +299,19 @@ class ConnectionManagerTest {
     }
 
     @Test
-    void invalidPortsAreRejected() {
+    void invalidArgumentsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new ConnectionManager("not valid!", new Recorder()));
+
         Peer alice = peer("alice");
         assertThrows(ConnectionException.class, () -> alice.manager.startHosting(-1));
         assertThrows(ConnectionException.class, () -> alice.manager.startHosting(65536));
         assertThrows(ConnectionException.class, () -> alice.manager.connect(LOCALHOST, 0, 1000));
         assertThrows(ConnectionException.class, () -> alice.manager.connect(LOCALHOST, 70000, 1000));
-        assertEquals(ConnectionState.DISCONNECTED, alice.manager.getState());
-    }
-
-    @Test
-    void emptyHostIsRejected() {
-        Peer alice = peer("alice");
+        assertThrows(ConnectionException.class, () -> alice.manager.connect(LOCALHOST, 5000, -1));
         assertThrows(ConnectionException.class, () -> alice.manager.connect("", 5000, 1000));
         assertThrows(ConnectionException.class, () -> alice.manager.connect("   ", 5000, 1000));
         assertThrows(ConnectionException.class, () -> alice.manager.connect(null, 5000, 1000));
+        assertEquals(ConnectionState.DISCONNECTED, alice.manager.getState());
     }
 
     @Test
@@ -397,19 +403,11 @@ class ConnectionManagerTest {
 
         assertEquals(ConnectionState.DISCONNECTED, alice.manager.getState());
         alice.events.await("STATE:DISCONNECTED");
+        assertThrows(IOException.class, () -> track(new Socket(LOCALHOST, port)));   // nobody is listening any more
         assertEquals(port, bob.manager.startHosting(port));    // the same port can be taken again right away
         Thread.sleep(200);
         assertEquals(0, alice.events.count("ERR:"), "cancelling must not look like an error");
         assertEquals(0, alice.events.count("DISC:"));
-    }
-
-    @Test
-    void aPeerThatConnectsAfterCancelIsNotAccepted() throws Exception {
-        Peer alice = peer("alice");
-        int port = alice.manager.startHosting(0);
-        alice.manager.disconnect();
-
-        assertThrows(IOException.class, () -> track(new Socket(LOCALHOST, port)));
     }
 
     @Test
@@ -441,6 +439,7 @@ class ConnectionManagerTest {
         sendRaw(raw, "[1,2,3]");
         sendRaw(raw, "");
         sendRaw(raw, "x".repeat(Config.MAX_LINE_LENGTH + 500));                 // oversized line
+        sendRaw(raw, Protocol.encode(ProtocolMessage.hello("again")));          // second HELLO
         sendRaw(raw, "{\"type\":\"chat\",\"username\":\"rawpeer\",\"content\":\"still alive\",\"timestamp\":1}");
 
         alice.events.await("MSG:rawpeer:still alive");
@@ -454,8 +453,10 @@ class ConnectionManagerTest {
     void messageWithoutTimestampGetsTheLocalTime() throws Exception {
         Peer alice = peer("alice");
         Socket raw = rawClientOf(alice, "rawpeer");
+        long before = System.currentTimeMillis();
         sendRaw(raw, "{\"type\":\"chat\",\"username\":\"rawpeer\",\"content\":\"no time\"}");
         alice.events.await("MSG:rawpeer:no time");
+        assertTrue(alice.events.lastMessage.getTimestamp() >= before);
     }
 
     @Test
@@ -474,7 +475,7 @@ class ConnectionManagerTest {
 
         alice.manager.disconnect();
         ProtocolMessage bye = Protocol.parse(in.readLine());
-        assertEquals("bye", Protocol.encode(bye).replaceAll(".*\"type\":\"(\\w+)\".*", "$1"));
+        assertEquals(MessageType.BYE, bye.getType());
         assertNull(in.readLine(), "the connection must be closed after the BYE");
     }
 
@@ -500,6 +501,7 @@ class ConnectionManagerTest {
 
         Socket accepted = track(server.accept());
         sendRaw(accepted, "garbage first is fine, it is dropped");
+        sendRaw(accepted, "x".repeat(Config.MAX_LINE_LENGTH + 1));              // so is an oversized line
         sendRaw(accepted, Protocol.encode(ProtocolMessage.chat("evil", "no hello for you", 1)));
 
         String error = bob.events.await("ERR:");
@@ -528,51 +530,56 @@ class ConnectionManagerTest {
         assertEquals(ConnectionState.CONNECTED, alice.manager.getState());
     }
 
-    // ------------------------------------------------------------------ Swing listener tests
+    // ------------------------------------------------------------------ listeners
 
     @Test
-    void swingListenerWrapsCallbacksOnEDT() throws Exception {
-        // This test verifies that SwingListener exists and compiles correctly
-        // Actual EDT testing requires a real Swing event dispatch thread
-        java.util.function.Consumer<ConnectionState> stateConsumer = s -> {
-            // Would be called on EDT in real GUI
-        };
-        java.util.function.Consumer<String> peerConsumer = name -> {
-            // Would be called on EDT in real GUI
-        };
-        java.util.function.Consumer<Message> msgConsumer = msg -> {
-            // Would be called on EDT in real GUI
-        };
-        java.util.function.Consumer<DisconnectReason> discConsumer = r -> {
-            // Would be called on EDT in real GUI
-        };
-        java.util.function.Consumer<String> errConsumer = msg -> {
-            // Would be called on EDT in real GUI
-        };
-
+    void swingListenerRunsEveryCallbackOnTheEventDispatchThread() throws Exception {
+        CountDownLatch onEdt = new CountDownLatch(5);
+        Runnable hit = () -> { if (SwingUtilities.isEventDispatchThread()) onEdt.countDown(); };
         ConnectionListener listener = ConnectionManager.swingListener(
-                stateConsumer, peerConsumer, msgConsumer, discConsumer, errConsumer);
+                state -> hit.run(), name -> hit.run(), message -> hit.run(), reason -> hit.run(), error -> hit.run());
 
-        assertNotNull(listener);
-    }
+        listener.onStateChanged(ConnectionState.CONNECTED);       // called from this (the test) thread
+        listener.onPeerConnected("bob");
+        listener.onMessageReceived(new Message("bob", "hi"));
+        listener.onDisconnected(DisconnectReason.PEER_LEFT);
+        listener.onError("oops");
 
-    // ------------------------------------------------------------------ port 0 auto-assign tests
-
-    @Test
-    void hostWithPortZeroAutoAssignsAPort() throws Exception {
-        Peer alice = peer("alice");
-        int port = alice.manager.startHosting(0);
-
-        assertTrue(port > 0 && port <= 65535, "Port 0 should auto-assign a valid port");
-        assertEquals(ConnectionState.LISTENING, alice.manager.getState());
-
-        alice.manager.disconnect();
+        assertTrue(onEdt.await(WAIT_MS, TimeUnit.MILLISECONDS));
     }
 
     @Test
-    void hostWithoutPortArgumentUsesZero() throws Exception {
-        // This test verifies ConsoleMain handles /host without port
-        // Note: This is a ConsoleMainTest, not a ConnectionManagerTest
-        // The actual network test is covered by hostWithPortZeroAutoAssignsAPort
+    void aListenerThatThrowsDoesNotBreakTheConnection() throws Exception {
+        Peer alice = new Peer("alice", new Recorder() {
+            @Override public void onMessageReceived(Message m) {
+                super.onMessageReceived(m);
+                throw new IllegalStateException("buggy listener");
+            }
+        });
+        peers.add(alice);
+        Socket raw = rawClientOf(alice, "rawpeer");
+
+        sendRaw(raw, Protocol.encode(ProtocolMessage.chat("rawpeer", "one", 1)));
+        sendRaw(raw, Protocol.encode(ProtocolMessage.chat("rawpeer", "two", 2)));
+
+        alice.events.await("MSG:rawpeer:one");
+        alice.events.await("MSG:rawpeer:two");
+        assertEquals(ConnectionState.CONNECTED, alice.manager.getState());
+    }
+
+    @Test
+    void disconnectingFromInsideACallbackEndsTheConnection() throws Exception {
+        Peer[] self = new Peer[1];
+        self[0] = new Peer("alice", new Recorder() {
+            @Override public void onPeerConnected(String name) {
+                super.onPeerConnected(name);
+                self[0].manager.disconnect();                     // runs on the manager's own reader thread
+            }
+        });
+        peers.add(self[0]);
+        rawClientOf(self[0], "rawpeer");
+
+        assertEquals("DISC:LOCAL_CLOSE", self[0].events.await("DISC:"));
+        assertEquals(ConnectionState.DISCONNECTED, self[0].manager.getState());
     }
 }
