@@ -64,4 +64,4 @@ Soronként egy JSON objektum (UTF-8, `\n` lezárással), `type` mezővel:
 
 ## 6. Tesztelés
 
-157 JUnit 5 teszt: modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, a `ConsoleMain` nem hálózati parancsai, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
+150 JUnit 5 teszt: modell, tárolás (hibás fájlokkal), protokoll (hibás bemenetekkel), `LineReader`, a `ConsoleMain` nem hálózati parancsai, és a `ConnectionManager` valódi localhost socketekkel (kézfogás, kétirányú chat, szabályos és váratlan bontás, foglalt port, elutasított csatlakozás, megszakítás várakozás/kézfogás közben, hibás sorok, egyszerre bontás). A hálózati teszteket 40-szer egymás után futtatva sem volt hiba.
