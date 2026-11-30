@@ -74,9 +74,9 @@ Lines that are not valid messages are dropped and the connection stays up.
 
 ## More documentation
 
-- [developer specification.md](developer%20specification.md): architecture, components, UML and
+- [developer specification.md]: architecture, components, UML and
   sequence diagrams, the connection state machine, threading model and the full wire protocol.
-- [user specification.md](user%20specification.md): a user guide with install and run steps,
+- [user specification.md]: a user guide with install and run steps,
   a GUI walkthrough, the console command reference and common use cases.
 
 ## License
